@@ -167,9 +167,9 @@ automation              True    Python · Bash · Go · GitHub Actions · Jenkin
 
 ---
 
-## `$ contact --open-to-work`
+## `$ contact`
 
 <p align="center">
-  <b>Open to DevOps / Platform / SRE opportunities</b><br/>
-  <sub>Let's build reliable platforms together — reach out on <a href="https://www.linkedin.com/in/chintan-viradiya-04484b1b8/">LinkedIn</a> or <a href="mailto:chintanviradiya360311@gmail.com">chintanviradiya360311@gmail.com</a></sub>
+  <b>Let's connect</b><br/>
+  <sub>Reach out on <a href="https://www.linkedin.com/in/chintan-viradiya-04484b1b8/">LinkedIn</a> or <a href="mailto:chintanviradiya360311@gmail.com">chintanviradiya360311@gmail.com</a></sub>
 </p>
