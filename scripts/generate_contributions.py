@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
-"""Generate a dark-themed GitHub contributions SVG for the profile README.
+"""Generate a dark-themed GitHub profile stats SVG for the profile README.
 
-Fetches the public contributions calendar from GitHub and renders a
-self-hosted SVG that matches the profile's dark cyan/violet theme.
+Fetches the public profile and contributions calendar from GitHub and renders
+a self-hosted SVG that matches the profile's dark cyan/violet theme.
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import json
 import re
 import sys
 import urllib.request
 from html import escape
 
-W, H = 1200, 272
+W, H = 1200, 300
 CELL, STEP = 14, 18
-GRID_TOP = 88
+GRID_TOP = 112
 CARD_BG = "#0b1120"
 
 LEVEL_COLORS = [
@@ -37,18 +38,29 @@ TOOLTIP_RE = re.compile(
     r'<tool-tip\b[^>]*\bfor="([^"]+)"[^>]*>([^<]*)</tool-tip>'
 )
 
+UA = "Mozilla/5.0 (profile-stats-graph)"
+
+
+def _get(url: str, accept: str) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": accept})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return resp.read()
+
+
+def fetch_profile(username: str) -> dict:
+    """Fetch public profile metadata; fall back to sensible defaults."""
+    try:
+        raw = _get(f"https://api.github.com/users/{username}", "application/vnd.github+json")
+        data = json.loads(raw.decode("utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception as exc:  # noqa: BLE001 - network/rate-limit fallback
+        print(f"Warning: profile fetch failed ({exc}); using defaults", file=sys.stderr)
+        return {}
+
 
 def fetch_html(username: str) -> str:
     url = f"https://github.com/users/{username}/contributions"
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": "Mozilla/5.0 (profile-contributions-graph)",
-            "Accept": "text/html",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return resp.read().decode("utf-8", errors="replace")
+    return _get(url, "text/html").decode("utf-8", errors="replace")
 
 
 def parse_days(html: str) -> list[tuple[dt.date, int, int]]:
@@ -103,7 +115,7 @@ def month_label_positions(days: list[tuple[dt.date, int, int]], grid_x: int, wee
     return out
 
 
-def build_svg(days: list[tuple[dt.date, int, int]]) -> str:
+def build_svg(days: list[tuple[dt.date, int, int]], profile: dict, username: str) -> str:
     start = days[0][0]
     start -= dt.timedelta(days=(start.weekday() + 1) % 7)
     end = days[-1][0]
@@ -117,10 +129,33 @@ def build_svg(days: list[tuple[dt.date, int, int]]) -> str:
     total = sum(c for _, _, c in days)
     active_days = sum(1 for _, _, c in days if c > 0)
 
+    name = (profile.get("name") or username).strip()
+    login = (profile.get("login") or username).strip()
+    company = (profile.get("company") or "").strip().lstrip("@")
+    if company.lower() == "improwised technology pvt. ltd.":
+        company = "Improwised Technologies"
+    joined = ""
+    created = profile.get("created_at")
+    if isinstance(created, str) and len(created) >= 4 and created[:4].isdigit():
+        joined = created[:4]
+
+    subtitle_parts = [f"@{login}", "DevOps / Platform Engineer"]
+    if company:
+        subtitle_parts.append(company)
+    subtitle = " · ".join(subtitle_parts)
+
+    stats: list[str] = [
+        f'<tspan fill="#22d3ee" font-weight="700">{total:,}</tspan> contributions',
+        f'<tspan fill="#a78bfa" font-weight="700">{active_days}</tspan> active days',
+    ]
+    if joined:
+        stats.append(f'<tspan fill="#f472b6" font-weight="700">{joined}</tspan> joined')
+    stats_line = "  ·  ".join(stats)
+
     parts: list[str] = []
     a = parts.append
 
-    a(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="GitHub contributions in the last year: {total} contributions across {active_days} active days">')
+    a(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="{escape(name)} GitHub stats: {total} contributions across {active_days} active days">')
     a("<defs>")
     a('<linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">'
       '<stop offset="0%" stop-color="#22d3ee"/>'
@@ -140,22 +175,21 @@ def build_svg(days: list[tuple[dt.date, int, int]]) -> str:
       '<stop offset="0%" stop-color="#a78bfa" stop-opacity="0.16"/>'
       '<stop offset="100%" stop-color="#a78bfa" stop-opacity="0"/>'
       "</radialGradient>")
-    a('<clipPath id="card"><rect x="1" y="1" width="1198" height="270" rx="18"/></clipPath>')
+    a(f'<clipPath id="card"><rect x="1" y="1" width="1198" height="{H - 2}" rx="18"/></clipPath>')
     a("</defs>")
 
     # card
-    a(f'<rect x="1" y="1" width="1198" height="270" rx="18" fill="{CARD_BG}" stroke="url(#border)" stroke-width="1.4"/>')
+    a(f'<rect x="1" y="1" width="1198" height="{H - 2}" rx="18" fill="{CARD_BG}" stroke="url(#border)" stroke-width="1.4"/>')
     a('<g clip-path="url(#card)">')
     a('<circle cx="1150" cy="0" r="220" fill="url(#glowViolet)"/>')
-    a('<circle cx="80" cy="272" r="220" fill="url(#glowCyan)"/>')
+    a(f'<circle cx="80" cy="{H}" r="220" fill="url(#glowCyan)"/>')
     a("</g>")
 
     # header
-    a('<rect x="44" y="31" width="4" height="24" rx="2" fill="url(#accent)"/>')
-    a(f'<text x="60" y="50" font-family="{FONT}" font-size="20" font-weight="700" fill="#f1f5f9">Contributions in the last year</text>')
-    a(f'<text x="1156" y="49" text-anchor="end" font-family="{FONT}" font-size="13.5" fill="#94a3b8">'
-      f'<tspan fill="#22d3ee" font-weight="700">{total:,}</tspan> contributions'
-      f'  ·  <tspan fill="#a78bfa" font-weight="700">{active_days}</tspan> active days</text>')
+    a('<rect x="44" y="29" width="4" height="36" rx="2" fill="url(#accent)"/>')
+    a(f'<text x="60" y="47" font-family="{FONT}" font-size="23" font-weight="800" fill="#f8fafc">{escape(name)}</text>')
+    a(f'<text x="60" y="68" font-family="{FONT}" font-size="12.5" fill="#94a3b8">{escape(subtitle)}</text>')
+    a(f'<text x="1156" y="46" text-anchor="end" font-family="{FONT}" font-size="13.5" fill="#94a3b8">{stats_line}</text>')
 
     # month labels
     for x, label in month_label_positions(days, grid_x, weeks):
@@ -178,7 +212,7 @@ def build_svg(days: list[tuple[dt.date, int, int]]) -> str:
     a("</g>")
 
     # legend (bottom right)
-    legend_y = 238
+    legend_y = 262
     cell_s, step_s = 12, 16
     more_w = 30
     less_w = 26
@@ -191,7 +225,7 @@ def build_svg(days: list[tuple[dt.date, int, int]]) -> str:
     a(f'<text x="{cx + 5 * step_s + 4}" y="{legend_y + 10}" font-family="{FONT}" font-size="11.5" fill="#64748b">More</text>')
 
     # footer note
-    a(f'<text x="44" y="{legend_y + 10}" font-family="{MONO}" font-size="11.5" fill="#475569">auto-updated daily · github.com/Luv7804</text>')
+    a(f'<text x="44" y="{legend_y + 10}" font-family="{MONO}" font-size="11.5" fill="#475569">auto-updated daily · github.com/{escape(login)}</text>')
 
     a("</svg>")
     return "\n".join(parts) + "\n"
@@ -203,9 +237,10 @@ def main() -> int:
     parser.add_argument("--output", default="assets/contributions.svg")
     args = parser.parse_args()
 
+    profile = fetch_profile(args.username)
     html = fetch_html(args.username)
     days = parse_days(html)
-    svg = build_svg(days)
+    svg = build_svg(days, profile, args.username)
     with open(args.output, "w", encoding="utf-8") as fh:
         fh.write(svg)
     print(f"Wrote {args.output} ({len(days)} days, {sum(c for _, _, c in days)} contributions)")

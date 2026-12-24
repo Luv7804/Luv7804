@@ -158,11 +158,7 @@ automation              True    Python · Bash · Go · GitHub Actions · Jenkin
 ## `$ gh stats`
 
 <p align="center">
-  <img src="https://github-profile-summary-cards.vercel.app/api/cards/profile-details?username=Luv7804&theme=tokyonight" alt="Chintan's GitHub profile summary" width="100%" />
-</p>
-
-<p align="center">
-  <img src="assets/contributions.svg" alt="Chintan's contribution graph — last 12 months" width="100%" />
+  <img src="assets/contributions.svg" alt="Chintan Viradiya — GitHub contributions in the last year" width="100%" />
 </p>
 
 ---
