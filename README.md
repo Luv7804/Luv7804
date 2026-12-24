@@ -162,7 +162,7 @@ automation              True    Python · Bash · Go · GitHub Actions · Jenkin
 </p>
 
 <p align="center">
-  <img src="https://ghchart.rshah.org/22d3ee/Luv7804" alt="Chintan's contribution graph" width="100%" />
+  <img src="assets/contributions.svg" alt="Chintan's contribution graph — last 12 months" width="100%" />
 </p>
 
 ---
